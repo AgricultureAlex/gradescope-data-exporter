@@ -46,6 +46,15 @@ def make_session(cookies_path: str) -> requests.Session:
     except http.cookiejar.LoadError as e:
         sys.exit(f"ERROR: could not load cookies file: {e}")
 
+    # Some browser exporters encode session-cookie expiry as 0. CookieJar
+    # loads these with ignore_expires=True, but requests still omits them
+    # unless they are normalized to session cookies.
+    for cookie in jar:
+        if (cookie.domain.lstrip(".") in ("gradescope.com", "www.gradescope.com")
+                and cookie.expires == 0):
+            cookie.expires = None
+            cookie.discard = True
+
     session = requests.Session()
     session.cookies = jar
     session.headers.update({
